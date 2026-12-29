@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Before I forget</title>
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="icon" href="icon-192.png">
+<meta name="theme-color" content="#4b32c3">
+<meta name="claude:search" content="A quick-capture list of things to buy. Type an item and its price in Ghana cedis, then tick it off once you have it. Styled like price tags; also known as a wishlist or shopping tracker.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@400;600;800&display=swap">
+<style>
+:root{--bg:#eceafb;--card:#fff;--ink:#211b45;--muted:#655f86;--brand:#4b32c3;--on:#fff;--tag:#ffd84d;--tagink:#211b45;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#151229;--card:#221e3d;--ink:#f1efff;--muted:#aaa5cc;--brand:#a695ff;--on:#171232}}
+:root[data-theme="dark"]{color-scheme:dark;--bg:#151229;--card:#221e3d;--ink:#f1efff;--muted:#aaa5cc;--brand:#a695ff;--on:#171232}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 "Bricolage Grotesque",system-ui,sans-serif}
+main{max-width:34rem;margin:0 auto;padding:1.5rem 1rem 3rem}
+h1{font-size:2.2rem;font-weight:800;margin:0 0 1rem}
+form{display:grid;grid-template-columns:1fr 7.5rem;gap:.5rem}
+input,button{font:inherit;color:inherit;border-radius:.6rem}
+input[type=text],input[type=number]{min-width:0;border:2px solid transparent;background:var(--card);padding:.8rem}
+input:focus-visible,button:focus-visible{outline:3px solid var(--brand);outline-offset:2px}
+.add{grid-column:1/-1;border:0;background:var(--brand);color:var(--on);font-weight:600;padding:.85rem;cursor:pointer}
+#total{display:flex;justify-content:space-between;margin:1.5rem 0 .5rem;font-weight:600}
+#note{color:var(--muted);font-size:.85rem}
+ul{list-style:none;margin:0;padding:0}
+li{display:flex;align-items:center;gap:.7rem;background:var(--card);border-radius:.6rem;padding:.6rem .7rem;margin-bottom:.5rem}
+li input{width:1.4rem;height:1.4rem;flex:none;accent-color:var(--brand)}
+.name{flex:1;min-width:0;overflow-wrap:anywhere}
+.price{background:var(--tag);color:var(--tagink);font-weight:600;padding:.25rem .6rem .25rem 1.1rem;white-space:nowrap;clip-path:polygon(.7rem 0,100% 0,100% 100%,.7rem 100%,0 50%)}
+.done .name{text-decoration:line-through;color:var(--muted)}
+.done .price{opacity:.55}
+.del{border:0;background:none;color:var(--muted);cursor:pointer;padding:.3rem}
+li{flex-wrap:wrap}
+.name{flex-basis:8rem}
+.qty{display:flex;align-items:center;gap:.4rem}
+.qty button{width:2rem;height:2rem;border:2px solid var(--brand);background:none;cursor:pointer}
+.qty button:disabled{opacity:.35;cursor:default}
+.qty b{min-width:1.5rem;text-align:center}
+.del{margin-left:auto}
+</style>
+</head>
+<body>
+<main>
+<h1>Before I forget</h1>
+<form id="f">
+<input id="n" type="text" placeholder="What do you want to buy?" aria-label="Item name" maxlength="120" autocomplete="off" required>
+<input id="p" type="number" placeholder="GH₵" aria-label="Price in cedis" min="0" step="0.01" inputmode="decimal">
+<button class="add">Add to list</button>
+</form>
+<div id="total"></div>
+<div id="note"></div>
+<ul id="list"></ul>
+</main>
+<script>
+const $=s=>document.querySelector(s), items=new Map();
+const money=v=>"GH₵ "+v.toLocaleString("en-GH",{minimumFractionDigits:2,maximumFractionDigits:2});
+
+function render(){
+  const all=[...items.values()].sort((a,b)=>a.done-b.done||b.at-a.at);
+  const left=all.filter(i=>!i.done);
+  $("#total").innerHTML="";
+  for(const t of [left.length+" to buy",money(left.reduce((s,i)=>s+(i.price||0)*(i.qty||1),0))]){
+    const s=document.createElement("span");s.textContent=t;$("#total").append(s);
+  }
+  $("#list").replaceChildren(...all.map(i=>{
+    const li=document.createElement("li");li.className=i.done?"done":"";
+    const c=document.createElement("input");c.type="checkbox";c.checked=i.done;
+    c.setAttribute("aria-label","Got "+i.name);
+    c.onchange=()=>save({...i,done:c.checked});
+    const n=document.createElement("span");n.className="name";n.textContent=i.name;
+    const q=document.createElement("span");q.className="qty";
+    const count=i.qty||1;
+    const step=(label,d,say)=>{const x=document.createElement("button");x.type="button";x.textContent=label;x.setAttribute("aria-label",say+" "+i.name);x.disabled=count+d<1;x.onclick=()=>save({...i,qty:count+d});return x};
+    const v=document.createElement("b");v.textContent=count;
+    q.append(step("−",-1,"One less"),v,step("+",1,"One more"));
+    li.append(c,n,q);
+    if(i.price!=null){const p=document.createElement("span");p.className="price";p.textContent=money(i.price*(i.qty||1));li.append(p)}
+    const d=document.createElement("button");d.className="del";d.textContent="✕";d.setAttribute("aria-label","Delete "+i.name);
+    d.onclick=()=>{if(d.textContent==="✕"){d.textContent="Delete?";setTimeout(()=>d.textContent="✕",3000)}else remove(i.id)};
+    li.append(d);return li;
+  }));
+}
+
+function local(){
+  try{JSON.parse(localStorage.getItem("tobuy")||"[]").forEach(i=>items.set(i.id,i))}catch(e){}
+  const keep=()=>{try{localStorage.setItem("tobuy",JSON.stringify([...items.values()]))}catch(e){$("#note").textContent="This browser can’t save your list."}};
+  $("#note").textContent="Saved on this device only.";
+  render();
+  return {set:keep,del:keep};
+}
+
+const store=local();
+
+async function write(fn){
+  try{await fn(await store)}
+  catch(e){$("#note").textContent="That change didn’t save. Please try again."}
+}
+function save(i){items.set(i.id,i);render();return write(s=>s.set(i))}
+function remove(k){items.delete(k);render();write(s=>s.del(k))}
+
+$("#f").onsubmit=e=>{
+  e.preventDefault();
+  const name=$("#n").value.trim();if(!name)return;
+  const price=$("#p").value===""?null:Number($("#p").value);
+  save({id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),name,price,done:false,at:Date.now()});
+  e.target.reset();$("#n").focus();
+};
+render();
+if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js");
+</script>
+</body>
+</html>
